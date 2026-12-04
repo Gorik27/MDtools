@@ -1,0 +1,110 @@
+#!/home/user/envs/GM/bin/python
+from ovito.io import import_file
+from ovito.modifiers import (
+    PolyhedralTemplateMatchingModifier,
+    ExpressionSelectionModifier,
+    SelectTypeModifier,
+    DeleteSelectedModifier,
+)
+import numpy as np
+from matplotlib import pyplot as plt
+
+
+# 1. Загрузка файла траектории
+pipeline = import_file("dump.xyz")
+
+# 2. Настройка и добавление модификатора PTM
+ptm = PolyhedralTemplateMatchingModifier(
+    rmsd_cutoff=0.1,  # Порог RMSD
+    output_rmsd=True,
+    output_orientation=False,
+)
+pipeline.modifiers.append(ptm)
+ptm_types = {0:'Other', 1:'FCC', 2:'HCP', 3:'BCC', 4:'ICO', 5:'SC', 6:'CubicDiamond', 7:'HexDiamond'}
+
+""" # 3. Выделение атомов по условию (маске)
+# expr_sel = ExpressionSelectionModifier(expression="StructureType != 1")
+# pipeline.modifiers.append(expr_sel)
+select_type = SelectTypeModifier(
+    property="Particle Type",
+    types={"Ag"},
+)
+pipeline.modifiers.append(select_type)
+
+# 4. Удаление выделенных атомов
+del_sel = DeleteSelectedModifier()
+pipeline.modifiers.append(del_sel) """
+
+# 5. Прогон по всем кадрам и сбор статистики
+f_gb = []
+conc_gb = []
+conc_c = []
+total_atoms_glob = None
+
+for frame in range(pipeline.source.num_frames):
+    raw_data = pipeline.source.compute(frame)
+    total_atoms = raw_data.particles.count
+    if total_atoms_glob is None:
+        total_atoms_glob = total_atoms
+    else:
+        assert total_atoms_glob == total_atoms
+
+    data = pipeline.compute(frame)
+    ptypes = data.particles["Particle Type"]
+    matrix_id = ptypes.type_by_name("Ag").id
+    
+    #remaining_atoms = data.particles.count
+    #counts.append(remaining_atoms)
+
+    solute_atoms = (ptypes[:] != matrix_id).sum()
+
+    solute_structures = data.particles["Structure Type"][ptypes[:] != matrix_id]
+    structures = data.particles["Structure Type"][:]
+
+    
+    # 3. Быстрый подсчет количества атомов каждого типа структуры в текущем кадре
+    types_c = ['FCC']
+
+    unique_types, type_counts = np.unique(solute_structures, return_counts=True)
+    solute_struct_summary = dict(zip(map(lambda e: ptm_types[e], unique_types), map(int, type_counts)))
+    solute_atoms_gb = np.sum([type_counts[i] for i in range(len(type_counts)) 
+                            if not ptm_types[unique_types[i]] in types_c])
+    solute_atoms_c  = np.sum([type_counts[i] for i in range(len(type_counts)) 
+                            if ptm_types[unique_types[i]] in types_c])
+
+    unique_types, type_counts = np.unique(structures, return_counts=True)
+    struct_summary = dict(zip(map(lambda e: ptm_types[e], unique_types), map(int, type_counts)))
+    atoms_gb = np.sum([type_counts[i] for i in range(len(type_counts)) 
+                       if not ptm_types[unique_types[i]] in types_c])
+    atoms_c  = np.sum([type_counts[i] for i in range(len(type_counts)) 
+                       if ptm_types[unique_types[i]] in types_c])
+
+    conc_gb.append(solute_atoms_gb/atoms_gb)
+    conc_c.append(solute_atoms_c/atoms_c)
+    f_gb.append(atoms_gb/total_atoms)
+    
+    # При желании можно достать шаг симуляции из атрибутов GPUMD (если есть в заголовке)
+    timestep = data.attributes.get("Timestep", frame)
+    print(f"Frame {frame} (Step {timestep}): {solute_atoms} solute atoms"+
+          f"| GB: {solute_atoms_gb} | C: {solute_atoms_c} | PTM breakdown: {struct_summary}")
+
+conc_gb = np.array(conc_gb)
+conc_c = np.array(conc_c)
+
+plt.figure(figsize=(10, 5))
+plt.subplot(121)
+plt.plot(conc_gb*100, label='GB')
+plt.plot(conc_c*100, label='C')
+plt.ylim((0, None))
+plt.xlabel('Frame')
+plt.ylabel('Concentration, at. %')
+plt.legend()
+plt.subplot(122)
+plt.plot(f_gb, color='black')
+plt.xlabel('Frame')
+plt.ylabel('GB fraction')
+plt.gcf().tight_layout()
+plot_filename = 'segregation.png'
+plt.savefig(plot_filename)
+
+print(f'save plot to {plot_filename}')
