@@ -11,6 +11,8 @@ import csv
 from segregation_stat import process as process_segregation
 from pathlib import Path
 import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
 import provenance as pv
 pv.write_sidecar()
 
@@ -119,8 +121,8 @@ def analyze_mcmd(args):
     
     if not files:
         raise FileNotFoundError(f"Файлы {pattern} не найдены в директории {results_dir}")
-    
-    print(f"Найдено файлов: {len(files)}")
+
+    print(f"Найдено mcmd_*.out файлов: {len(files)}")
     
     results = []
     
@@ -146,8 +148,6 @@ def analyze_mcmd(args):
                 'key': suffix
             })
             
-            print(f"{filename}: mu = {mu}, X = {X:.6f}")
-            
         except Exception as e:
             print(f"Ошибка при обработке файла {filename}: {e}")
     
@@ -171,7 +171,7 @@ def analyze_segregation(args):
     if not files:
         raise FileNotFoundError(f"Файлы {pattern} не найдены в директории {results_dir}")
     
-    print(f"Найдено файлов: {len(files)}")
+    print(f"Найдено restart_*.xyz файлов: {len(files)}")
     
     results = []
     
@@ -207,8 +207,7 @@ def save_results(results, results_dir):
     
     output_file = os.path.join(results_dir, 'mcmd_results_summary.csv')
     
-    # Проверяем, есть ли уже такой файл - если да, добавляем timestamp
-    base_name = 'mcmd_results_summary'
+    base_name = 'results_summary'
     output_file = f"{results_dir}/{base_name}.txt"
     
     # Записываем в CSV без filename колонки (только mu, X)
@@ -218,7 +217,9 @@ def save_results(results, results_dir):
         writer.writerow(['mu', 'X_tot', 'X_gb', 'X_c', "fgb"])
         
         for result in results:
-            writer.writerow([result['mu'], result['X'], result['X_GB'], result['X_C'], result['f_gb']])
+            line = [result['mu'], result['X'], result['X_GB'], result['X_C'], result['f_gb']]
+            print(f"{result['key']} {result['filename_out']}  {result['filename_xyz']} "+ " ".join(map(str, line)))
+            writer.writerow(line)
     
     return output_file
 
@@ -235,7 +236,7 @@ def main():
         dest='results_dir',
         type=str,
         default="results",
-        help='Путь к директории с результатами (mcmd_*.out)'
+        help='Путь к директории с результатами (mcmd_*.out, restart_*.xyz)'
     )
     
     parser.add_argument(
@@ -284,7 +285,36 @@ def main():
     
     print(f"\nРезультаты сохранены в: {output_file}")
     
+    df = np.loadtxt(output_file, skiprows=1)
+    mu = df[:, 0]
+    Xtot = df[:, 1]
+    Xgb  = df[:, 2]
+    Xc   = df[:, 3]
+    fgb  = df[:, 4]
 
+    plt.figure(figsize=(15, 5))
+    plt.subplot(131)
+    plt.plot(mu, Xtot)
+    plt.xlabel('mu')
+    plt.ylabel('Xtot')
+
+    plt.subplot(132)
+    plt.plot(Xtot, Xgb, label='GB')
+    plt.plot(Xtot, Xc, label='C')
+    plt.xlabel('Xtot')
+    plt.ylabel('Concentration')
+    plt.legend()
+
+    plt.subplot(133)
+    plt.plot(Xtot, fgb)
+    plt.xlabel('Xtot')
+    plt.ylabel('fgb')
+
+    plt.gcf().tight_layout()
+    plot_filename = f"{results_dir}/auto_plot.png"
+    plt.savefig(plot_filename)
+    print(f'save plot to {plot_filename}')
+    plt.close()
 
 if __name__ == '__main__':
     main()
