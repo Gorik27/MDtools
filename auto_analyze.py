@@ -296,20 +296,20 @@ def main():
 
     plt.figure(figsize=(15, 5))
     plt.subplot(131)
-    plt.plot(mu, Xtot)
+    plt.plot(mu, Xtot*100)
     plt.xlabel('mu')
-    plt.ylabel('Xtot')
+    plt.ylabel('Xtot, at. %')
 
     plt.subplot(132)
-    plt.plot(Xtot, Xgb, label='GB')
-    plt.plot(Xtot, Xc, label='C')
-    plt.xlabel('Xtot')
-    plt.ylabel('Concentration')
+    plt.plot(Xtot, Xgb*100, label='GB')
+    plt.plot(Xtot, Xc*100, label='C')
+    plt.xlabel('Xtot, at. %')
+    plt.ylabel('Concentration, at. %')
     plt.legend()
 
     plt.subplot(133)
-    plt.plot(Xtot, fgb)
-    plt.xlabel('Xtot')
+    plt.plot(Xtot*100, fgb)
+    plt.xlabel('Xtot, at. %')
     plt.ylabel('fgb')
 
     plt.suptitle(pv.header())
