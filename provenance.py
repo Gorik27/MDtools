@@ -36,15 +36,15 @@ def header(comment="#"):
     i = get_info()
     return f"{comment} code: {i['describe']}  run: {i['time']}\n"
 
-def write_sidecar(outdir=".provenance"):
+def write_sidecar(outdir="."):
     """Полный отчёт о запуске + diff, если код был 'грязным'."""
+    outdir = pathlib.Path(outdir) / ".provenance"
     pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
     i = get_info()
-    out = pathlib.Path(outdir)
     diff = i.pop("diff", "")
     if diff:
         script = pathlib.Path(sys.argv[0]).resolve()
-        diffpath = (out / f"uncommitted_{script.stem}.diff")
+        diffpath = (outdir / f"uncommitted_{script.stem}.diff")
         i.update({"diff_path": diffpath.name})
         diffpath.write_text(diff)
-    (out / "provenance.json").write_text(json.dumps(i, indent=2, default=str))
+    (outdir / "provenance.json").write_text(json.dumps(i, indent=2, default=str))
