@@ -301,8 +301,8 @@ def main():
     plt.ylabel('Xtot, at. %')
 
     plt.subplot(132)
-    plt.plot(Xtot, Xgb*100, label='GB')
-    plt.plot(Xtot, Xc*100, label='C')
+    plt.plot(Xtot*100, Xgb*100, label='GB')
+    plt.plot(Xtot*100, Xc*100, label='C')
     plt.xlabel('Xtot, at. %')
     plt.ylabel('Concentration, at. %')
     plt.legend()
