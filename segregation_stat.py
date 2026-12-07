@@ -8,10 +8,24 @@ from ovito.modifiers import (
 )
 import numpy as np
 from matplotlib import pyplot as plt
+import argparse
+import provenance as pv
+pv.write_sidecar() # provenance.json рядом с результатами
 
+
+
+parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+parser.add_argument("-s", "--suffix", default='add <suffix> to file names of input and output')
+parser.add_argument("-r", "--restart", action='store_true', help='use restart<suffix>.xyz instead of dump<suffix>.xyz')
+args = parser.parse_args()
 
 # 1. Загрузка файла траектории
-pipeline = import_file("dump.xyz")
+if args.restart:
+    fname = f"restart{args.suffix}.xyz"
+else:
+    fname = f"dump{args.suffix}.xyz"
+
+pipeline = import_file(fname)
 
 # 2. Настройка и добавление модификатора PTM
 ptm = PolyhedralTemplateMatchingModifier(
@@ -88,23 +102,25 @@ for frame in range(pipeline.source.num_frames):
     print(f"Frame {frame} (Step {timestep}): {solute_atoms} solute atoms"+
           f"| GB: {solute_atoms_gb} | C: {solute_atoms_c} | PTM breakdown: {struct_summary}")
 
-conc_gb = np.array(conc_gb)
-conc_c = np.array(conc_c)
+if len(conc_gb) > 1:
+    conc_gb = np.array(conc_gb)
+    conc_c = np.array(conc_c)
+    plt.figure(figsize=(10, 5))
+    plt.subplot(121)
+    plt.plot(conc_gb*100, label='GB')
+    plt.plot(conc_c*100, label='C')
+    plt.ylim((0, None))
+    plt.xlabel('Frame')
+    plt.ylabel('Concentration, at. %')
+    plt.legend()
+    plt.subplot(122)
+    plt.plot(f_gb, color='black')
+    plt.xlabel('Frame')
+    plt.ylabel('GB fraction')
+    plt.gcf().tight_layout()
+    plot_filename = f'segregation{args.suffix}.png'
+    plt.savefig(plot_filename)
+    print(f'save plot to {plot_filename}')
+else:
+    print(f"X_gb: {conc_gb[0]*100:.2f}%\nX_c: {conc_c[0]*100:.2f}%\nf_gb: {f_gb[0]:.3f}")
 
-plt.figure(figsize=(10, 5))
-plt.subplot(121)
-plt.plot(conc_gb*100, label='GB')
-plt.plot(conc_c*100, label='C')
-plt.ylim((0, None))
-plt.xlabel('Frame')
-plt.ylabel('Concentration, at. %')
-plt.legend()
-plt.subplot(122)
-plt.plot(f_gb, color='black')
-plt.xlabel('Frame')
-plt.ylabel('GB fraction')
-plt.gcf().tight_layout()
-plot_filename = 'segregation.png'
-plt.savefig(plot_filename)
-
-print(f'save plot to {plot_filename}')
