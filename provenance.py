@@ -1,5 +1,48 @@
 import subprocess, sys, os, json, datetime, pathlib
+import atexit, time
 
+def _snapshot(root):
+    """{относительный путь: (размер, mtime_ns)} для всех файлов, кроме .provenance."""
+    snap = {}
+    for dp, dn, fn in os.walk(root):
+        dn[:] = [d for d in dn if d != ".provenance"]
+        for f in fn:
+            p = os.path.join(dp, f)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            snap[os.path.relpath(p, root)] = (st.st_size, st.st_mtime_ns)
+    return snap
+
+def _write_record(outdir, name, status, created=(), modified=()):
+    pdir = pathlib.Path(outdir) / ".provenance"
+    pdir.mkdir(parents=True, exist_ok=True)
+    i = get_info()
+    diff = i.pop("diff", "")
+    if diff:
+        dp = pdir / f"{name}.diff"
+        dp.write_text(diff)
+        i["diff_path"] = dp.name
+    i.update(status=status, created=list(created), modified=list(modified))
+    (pdir / f"{name}.json").write_text(json.dumps(i, indent=2, default=str))
+
+def track(outdir="."):
+    """Вызвать в начале скрипта. Запись пишется сразу и дополняется при завершении."""
+    outdir = pathlib.Path(outdir)
+    stem = pathlib.Path(sys.argv[0]).stem
+    name = f"{stem}_{datetime.datetime.now():%Y%m%d_%H%M%S}"
+    before = _snapshot(outdir)
+    _write_record(outdir, name, "running")        # останется, даже если задачу убьют
+
+    def _finish():
+        after = _snapshot(outdir)
+        created = sorted(k for k in after if k not in before)
+        modified = sorted(k for k in after if k in before and after[k] != before[k])
+        _write_record(outdir, name, "finished", created, modified)
+
+    atexit.register(_finish)
+    
 def _git(args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True,
                           text=True, check=True).stdout.strip()

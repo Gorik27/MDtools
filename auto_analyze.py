@@ -14,7 +14,8 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import provenance as pv
-pv.write_sidecar()
+#pv.write_sidecar()
+pv.track()
 
 
 def parse_header(header_line, solute):
