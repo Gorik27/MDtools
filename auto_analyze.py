@@ -8,6 +8,9 @@ import os
 import re
 import glob
 import csv
+from segregation_stat import process as process_segregation
+from pathlib import Path
+import pandas as pd
 import provenance as pv
 pv.write_sidecar()
 
@@ -122,7 +125,8 @@ def analyze_mcmd(args):
     results = []
     
     for filepath in files:
-        filename = os.path.basename(filepath)
+        filename = Path(filepath).name
+        suffix = Path(filepath).stem.removeprefix('mcmd_')
         
         try:
             # Извлекаем mu из заголовка
@@ -138,7 +142,8 @@ def analyze_mcmd(args):
             results.append({
                 'mu': mu,
                 'X': X,
-                'filename': filename
+                'filename_out': filename,
+                'key': suffix
             })
             
             print(f"{filename}: mu = {mu}, X = {X:.6f}")
@@ -171,9 +176,17 @@ def analyze_segregation(args):
     results = []
     
     for filepath in files:
-        filename = os.path.basename(filepath)
+        filename = Path(filepath).name
+        suffix = Path(filepath).stem.removeprefix('restart_')
 
-        ////
+        conc_gb, conc_c, f_gb = process_segregation(filepath, verbose=False)
+        results.append({
+                        'X_GB': conc_gb[-1],
+                        'X_C': conc_c[-1],
+                        'f_gb': f_gb[-1],
+                        'filename_xyz': filename,
+                        'key': suffix
+                    })
     
     return results
 
@@ -202,10 +215,10 @@ def save_results(results, results_dir):
     with open(output_file, 'w', newline='') as f:
         writer = csv.writer(f, delimiter=' ')
         # Заголовок
-        writer.writerow(['mu', 'X'])
+        writer.writerow(['mu', 'X_tot', 'X_gb', 'X_c', "fgb"])
         
         for result in results:
-            writer.writerow([result['mu'], result['X']])
+            writer.writerow([result['mu'], result['X'], result['X_GB'], result['X_C'], result['f_gb']])
     
     return output_file
 
@@ -252,7 +265,16 @@ def main():
         raise NotADirectoryError(f"Путь указывает на файл, а не на директорию: {results_dir}")
     
     # Анализируем файлы
-    results = analyze_mcmd(args)
+    results1 = analyze_mcmd(args)
+    results2 = analyze_segregation(args)
+
+    df = pd.merge(
+        pd.DataFrame(results1), 
+        pd.DataFrame(results2), 
+        on=['key']
+    )
+
+    results = df.to_dict(orient='records')
 
     # Сортировка результатов по убыванию mu (от больших к меньшим)
     results.sort(key=lambda x: x['mu'], reverse=True)

@@ -13,7 +13,7 @@ import provenance as pv
 pv.write_sidecar()
 
 
-def process(fname):
+def process(fname, verbose=True):
     pipeline = import_file(fname)
 
     ptm = PolyhedralTemplateMatchingModifier(
@@ -81,8 +81,9 @@ def process(fname):
         f_gb.append(atoms_gb/total_atoms)
         
         timestep = data.attributes.get("Timestep", frame)
-        print(f"Frame {frame} (Step {timestep}): {solute_atoms} solute atoms"+
-            f"| GB: {solute_atoms_gb} | C: {solute_atoms_c} | PTM breakdown: {struct_summary}")
+        if verbose:
+            print(f"Frame {frame} (Step {timestep}): {solute_atoms} solute atoms"+
+                f"| GB: {solute_atoms_gb} | C: {solute_atoms_c} | PTM breakdown: {struct_summary}")
     return conc_gb, conc_c, f_gb
 
 if __name__ == "__main__":
