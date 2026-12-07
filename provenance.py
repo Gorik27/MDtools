@@ -1,6 +1,34 @@
 import subprocess, sys, os, json, datetime, pathlib
 import atexit, time
 
+def _prune_old(outdir, current, touched):
+    """Убрать из старых записей файлы, перезаписанные текущим запуском.
+    Запись без оставшихся файлов удаляется вместе с .diff."""
+    pdir = pathlib.Path(outdir) / ".provenance"
+    touched = set(touched)
+    for jp in pdir.glob("*.json"):
+        if jp.stem == current:
+            continue
+        try:
+            rec = json.loads(jp.read_text())
+        except (OSError, ValueError):
+            continue
+        files = set(rec.get("created", [])) | set(rec.get("modified", []))
+        if not files:        # running/упавший запуск или ничего не писал: сравнивать нечего
+            continue
+        alive = {f for f in files
+                 if f not in touched and (pathlib.Path(outdir) / f).exists()}
+        if alive == files:   # новый запуск этих файлов не трогал
+            continue
+        if not alive:
+            jp.unlink()
+            if rec.get("diff_path"):
+                (pdir / rec["diff_path"]).unlink(missing_ok=True)
+        else:
+            rec["created"] = [f for f in rec.get("created", []) if f in alive]
+            rec["modified"] = [f for f in rec.get("modified", []) if f in alive]
+            jp.write_text(json.dumps(rec, indent=2, default=str))
+
 def _snapshot(root):
     """{относительный путь: (размер, mtime_ns)} для всех файлов, кроме .provenance."""
     snap = {}
@@ -40,9 +68,10 @@ def track(outdir="."):
         created = sorted(k for k in after if k not in before)
         modified = sorted(k for k in after if k in before and after[k] != before[k])
         _write_record(outdir, name, "finished", created, modified)
+        _prune_old(outdir, name, created + modified)
 
     atexit.register(_finish)
-    
+
 def _git(args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True,
                           text=True, check=True).stdout.strip()
