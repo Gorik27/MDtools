@@ -312,7 +312,7 @@ def main():
     plt.xlabel('Xtot')
     plt.ylabel('fgb')
 
-    plt.subtitle(pv.header())
+    plt.suptitle(pv.header())
 
     plt.gcf().tight_layout()
     plot_filename = f"{results_dir}/auto_plot.png"
