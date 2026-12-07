@@ -212,6 +212,8 @@ def save_results(results, results_dir):
     
     # Записываем в CSV без filename колонки (только mu, X)
     with open(output_file, 'w', newline='') as f:
+        f.write(pv.header())
+
         writer = csv.writer(f, delimiter=' ')
         # Заголовок
         writer.writerow(['mu', 'X_tot', 'X_gb', 'X_c', "fgb"])
@@ -285,7 +287,7 @@ def main():
     
     print(f"\nРезультаты сохранены в: {output_file}")
     
-    df = np.loadtxt(output_file, skiprows=1)
+    df = np.loadtxt(output_file, skiprows=2)
     mu = df[:, 0]
     Xtot = df[:, 1]
     Xgb  = df[:, 2]
