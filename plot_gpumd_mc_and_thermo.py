@@ -2,7 +2,8 @@
 import numpy as np
 from matplotlib import pyplot as plt
 import argparse
-
+import provenance as pv
+pv.write_sidecar()
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 parser.add_argument("-o", "--offset", type=float, default=None, help='offset plotted data (from 0 to 1)')

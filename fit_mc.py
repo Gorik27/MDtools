@@ -16,6 +16,8 @@ import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from scipy.optimize import least_squares
 from pathlib import Path
+import provenance as pv
+pv.write_sidecar()
 
  
 parser = argparse.ArgumentParser()

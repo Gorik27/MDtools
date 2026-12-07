@@ -8,6 +8,8 @@ from matplotlib import pyplot as plt
 from ovito.io import import_file
 from ovito.modifiers import PolyhedralTemplateMatchingModifier
 import argparse
+import provenance as pv
+pv.write_sidecar()
 
 
 # --- НАСТРОЙКИ МОНИТОРИНГА И СХОДИМОСТИ ---

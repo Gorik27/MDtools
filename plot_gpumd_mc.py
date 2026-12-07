@@ -2,6 +2,8 @@
 import numpy as np
 from matplotlib import pyplot as plt
 import argparse
+import provenance as pv
+pv.write_sidecar()
 
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)

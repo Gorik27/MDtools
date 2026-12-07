@@ -5,6 +5,8 @@ import argparse
 import numpy as np
 import subprocess
 import time
+import provenance as pv
+pv.write_sidecar()
 
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)

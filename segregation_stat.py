@@ -10,7 +10,7 @@ import numpy as np
 from matplotlib import pyplot as plt
 import argparse
 import provenance as pv
-pv.write_sidecar() # provenance.json рядом с результатами
+pv.write_sidecar()
 
 
 
