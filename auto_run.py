@@ -114,7 +114,7 @@ for i, mu in enumerate(mus):
     
     print(f"Iteration #{i}/{len(mus)} finished. Elapsed time: {time.time() - start_time:.1f} s")
 
-    for f_out in ["mcmd.out", "thermo.out", "run.in", "output.txt"]:
+    for f_out in ["mcmd.out", "thermo.out", "run.in", "output.txt", "dump.xyz"]:
         f = work_dir/pathlib.Path(f_out)
         if f.exists(): 
             dst = results_dir/pathlib.Path(f.stem+f"_{mu}"+f.suffix)
