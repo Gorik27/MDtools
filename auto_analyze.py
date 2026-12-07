@@ -312,6 +312,8 @@ def main():
     plt.xlabel('Xtot')
     plt.ylabel('fgb')
 
+    plt.subtitle(pv.header())
+
     plt.gcf().tight_layout()
     plot_filename = f"{results_dir}/auto_plot.png"
     plt.savefig(plot_filename)
