@@ -9,7 +9,7 @@ from ovito.io import import_file
 from ovito.modifiers import PolyhedralTemplateMatchingModifier
 import argparse
 import provenance as pv
-pv.write_sidecar()
+pv.track()
 
 
 # --- НАСТРОЙКИ МОНИТОРИНГА И СХОДИМОСТИ ---
