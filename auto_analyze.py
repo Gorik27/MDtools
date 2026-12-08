@@ -313,7 +313,7 @@ def main():
     plt.xlabel('Xtot, at. %')
     plt.ylabel('fgb')
 
-    plt.suptitle(pv.header())
+    plt.suptitle(f'{args.solute}\n'+pv.header())
 
     plt.gcf().tight_layout()
     plot_filename = f"{results_dir}/auto_plot.png"
