@@ -57,6 +57,7 @@ def _write_record(outdir, name, status, created=(), modified=()):
 
 def track(outdir="."):
     """Вызвать в начале скрипта. Запись пишется сразу и дополняется при завершении."""
+    # TODO добавить опциональный аргумент - список файлов для отслеживания. если нет - то все
     outdir = pathlib.Path(outdir)
     stem = pathlib.Path(sys.argv[0]).stem
     name = f"{stem}_{datetime.datetime.now():%Y%m%d_%H%M%S}"

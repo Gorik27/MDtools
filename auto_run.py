@@ -6,7 +6,6 @@ import numpy as np
 import subprocess
 import time
 import provenance as pv
-pv.track()
 
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -29,6 +28,7 @@ parser.add_argument("-p", "--potential", type=str, default='UNEP_v1.txt', help='
 parser.add_argument("-c", "--continous", default=False, action="store_true", help='_')
 parser.add_argument("-v", "--velocity", action="store_true", help="generate new velocities at start with kinetic energy = 2*T_md")
 args = parser.parse_args()
+pv.track()
 
 if args.kappa != 0:
     ensemble = "vcsgc_fast"

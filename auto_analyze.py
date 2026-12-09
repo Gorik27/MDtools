@@ -14,7 +14,6 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import provenance as pv
-pv.track()
 
 
 def parse_header(header_line, solute):
@@ -256,6 +255,7 @@ def main():
     )
     
     args = parser.parse_args()
+    pv.track()
     
     # Определяем директорию по умолчанию
     results_dir = args.results_dir

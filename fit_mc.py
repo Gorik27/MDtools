@@ -17,7 +17,6 @@ import matplotlib.pyplot as plt
 from scipy.optimize import least_squares
 from pathlib import Path
 import provenance as pv
-pv.track()
 
  
 parser = argparse.ArgumentParser()
@@ -29,6 +28,7 @@ parser.add_argument('--horizon', type=float, default=None)     # t, для ко�
 parser.add_argument('--col', type=int, default=3)              # колонка с концентрацией
 parser.add_argument('--out', default='mcmd_fit.png')     # имя файла с рисунком
 args = parser.parse_args()
+pv.track()
 
 
 np.seterr(over='ignore', invalid='ignore', divide='ignore')

@@ -3,7 +3,6 @@ import numpy as np
 from matplotlib import pyplot as plt
 import argparse
 import provenance as pv
-pv.track()
 
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -12,6 +11,8 @@ parser.add_argument("-m", "--mcout", type=str, default="mcmd.out", help='filenam
 parser.add_argument("-s", "--suffix", type=str, default="", help='common suffix in filenames of thermo and mcmd output (thermo<suffix>.out). ignore -f -m if given')
 parser.add_argument("-f", action='store_true', default=False, help='plot dc/acc')
 args = parser.parse_args()
+pv.track()
+
 
 if args.suffix:
     mcname = f"mcmd{args.suffix}.out"

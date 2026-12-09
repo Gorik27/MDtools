@@ -3,7 +3,7 @@ import numpy as np
 from matplotlib import pyplot as plt
 import argparse
 import provenance as pv
-pv.track()
+
 
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -11,6 +11,7 @@ parser.add_argument("-o", "--offset", type=float, default=None, help='offset plo
 parser.add_argument("-l", "--lenght", action='store_true', help='plot box lenght')
 parser.add_argument("-f", "--fname", type=str, default="thermo.out", help='filename of thermo output')
 args = parser.parse_args()
+pv.track()
 
 
 dt_output = None

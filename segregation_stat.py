@@ -10,7 +10,7 @@ import numpy as np
 from matplotlib import pyplot as plt
 import argparse
 import provenance as pv
-pv.track()
+
 
 
 def process(fname, verbose=True):
@@ -88,9 +88,10 @@ def process(fname, verbose=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    parser.add_argument("-s", "--suffix", default='add <suffix> to file names of input and output')
+    parser.add_argument("-s", "--suffix", default='', help='add <suffix> to file names of input and output')
     parser.add_argument("-r", "--restart", action='store_true', help='use restart<suffix>.xyz instead of dump<suffix>.xyz')
     args = parser.parse_args()
+    pv.track()
 
     if args.restart:
         fname = f"restart{args.suffix}.xyz"

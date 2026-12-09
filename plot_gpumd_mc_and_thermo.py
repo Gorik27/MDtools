@@ -3,7 +3,8 @@ import numpy as np
 from matplotlib import pyplot as plt
 import argparse
 import provenance as pv
-pv.track()
+import re
+
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 parser.add_argument("-o", "--offset", type=float, default=None, help='offset plotted data (from 0 to 1)')
@@ -13,6 +14,8 @@ parser.add_argument("-m", "--mcout", type=str, default="mcmd.out", help='filenam
 parser.add_argument("-s", "--suffix", type=str, default="", help='common suffix in filenames of thermo and mcmd output (thermo<suffix>.out). ignore -f -m if given')
 parser.add_argument("--cycles", action="store_true")
 args = parser.parse_args()
+pv.track()
+
 
 if args.suffix:
     fname = f"thermo{args.suffix}.out"
@@ -71,6 +74,7 @@ else: # T KE PE sxx syy szz syz sxz sxy ax ay az bx by bz cx cy cz
     pe = df[n:, 2]
 
 
+
 """
 read mdmc output 
 """
@@ -84,12 +88,29 @@ with open(mcname) as f:
     args_mc = l1.split()
     parallel_ens = ['sgc_par', 'vcsgc_par']
     if args_mc[1] in parallel_ens:
-       md_steps_per_mc = int(args_mc[2])
-       swap_fraction = float(args_mc[3]) 
+        
+        md_steps_per_mc = int(args_mc[2])
+        swap_fraction = float(args_mc[3]) 
+
+        index = -1
+        base_index = 6
+        if args_mc[1] == 'sgc_par':
+            span = 2
+        elif args_mc[1] == 'vcsgc_par':
+            span = 3
+
+        n_elements = int(args_mc[base_index])
+        species = []
+        mus = []
+        for i in range(n_elements):
+            species.append(args_mc[base_index+1+i*span])
+            mus.append(args_mc[base_index+1+i*span+1])
     else:
         print(f'WARNING: currently does not read number of steps from {args_mc[1]} ensemble; supporting ensembles: {parallel_ens}')
         md_steps_per_mc = None
         swap_fraction = None
+
+    
 
 df = np.loadtxt(mcname, comments='#')
 N = len(df)
@@ -101,8 +122,7 @@ else:
     n = 0
 md_steps = df[n:, 0]
 acc = df[n:, 1]
-x0 = df[n:, 2]
-x1 = df[n:, 3]
+x = df[n:, 2:2+n_elements]
 
 if (not md_steps_per_mc is None) and (not swap_fraction is None) and (not args.cycles):
     mc_macro_steps = md_steps/md_steps_per_mc * swap_fraction
@@ -123,7 +143,8 @@ if args.plot_T:
     plt.plot(time, T, label='T', color='red')
     plt.ylabel('Temperature, K')
 plt.subplot(122)
-plt.plot(mc_macro_steps, x1*100, label='X')
+for i in range(1, n_elements):
+    plt.plot(mc_macro_steps, x[:, i]*100, label=f'X_{species[i]}')
 plt.legend()
 if (not md_steps_per_mc is None) and (not swap_fraction is None) and (not args.cycles):
     plt.xlabel('MC macro steps')
