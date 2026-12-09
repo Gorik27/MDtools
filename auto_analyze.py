@@ -20,22 +20,19 @@ plot_outname = 'auto_plot.png'
 summary_outname = 'results_summary.txt'
 
 
-def parse_header(header_line, solute):
+def parse_header(header_line):
     """
-    Извлекает число mu из строки заголовка, идущее после символа примеси и номер примеси.
+    Извлекает числа mu из строки заголовка, идущие после символов примеси и имена примесей.
     
-    Пример: "# mc sgc_par 10 0.1 300 300 2 Ag 0.0 Pb -6.22 6 6 6" -> mu = -6.22, solute_index = 1
+    Пример: "# mc sgc_par 10 0.1 300 300 2 Ag 0.0 Pb -6.22 6 6 6" -> mu = -6.22, solute = Pb
     
     Args:
         header_line: строка заголовка с комментарием
-        solute: название примеси для поиска
         
     Returns:
-        float: значение mu
-        int: номер примеси
+        array of floats: значения mu
+        list of str: названия примесей
     """
-    # Ищем паттерн "{solute} <число>" в строке
-    match = re.search(rf'{solute}\s+(-?\d+\.?\d*)', header_line)
     args = header_line.strip("# ").split()
     index = -1
     base_index = 6
@@ -44,26 +41,20 @@ def parse_header(header_line, solute):
     elif args[1] == 'vcsgc_par':
         span = 3
     n_elements = int(args[base_index])
+    solute = ['']*n_elements
+    mu = np.zeros(n_elements)
     for i in range(n_elements):
-        if args[base_index+1+i*span] == solute:
-            index = i
-    if index < 0:
-        raise ValueError(f"Не удалось найти {solute} в строке: {header_line}")
-
-    if match:
-        mu = float(match.group(1))
-        return mu, index
-    else:
-        raise ValueError(f"Не удалось найти значение mu после {solute} в строке: {header_line}")
+        solute[i] = args[base_index+1+i*span]
+        mu[i] = float(args[base_index+1+i*span + 1])
+    return mu, solute
 
 
-def read_table_from_file(filepath, index):
+def read_table_from_file(filepath, n_solutes):
     """
     Читает таблицу данных из файла и возвращает последнюю колонку.
     
     Args:
         filepath: путь к файлу
-        index: номер примеси
         
     Returns:
         list: список значений последней колонки (концентрации)
@@ -77,8 +68,9 @@ def read_table_from_file(filepath, index):
     if not data_lines:
         return []
     
-    concentrations = [float(row[2+index]) for row in data_lines]
-    
+    concentrations = np.array([[float(row[3+index]) for index in range(n_solutes)] for row in data_lines])
+    if concentrations.ndim == 1:
+        concentrations = concentrations[:, np.newaxis]
     return concentrations
 
 
@@ -87,14 +79,12 @@ def calculate_average_concentration(concentrations, percent_of_last_rows=10):
     Вычисляет среднее значение по последним N% значений.
     
     Args:
-        concentrations: список концентраций (последняя колонка таблицы)
+        concentrations: массив концентраций
         percent_of_last_rows: процент последних значений для усреднения
         
     Returns:
-        float: среднее значение
+        array of floats: средние значения
     """
-    if not concentrations:
-        return 0.0
     
     total_count = len(concentrations)
     num_last_values = int(total_count * percent_of_last_rows / 100)
@@ -104,7 +94,7 @@ def calculate_average_concentration(concentrations, percent_of_last_rows=10):
     
     last_values = concentrations[-num_last_values:]
     
-    return sum(last_values) / len(last_values)
+    return np.mean(last_values, axis=0)
 
 
 def analyze_mcmd(args):
@@ -139,15 +129,18 @@ def analyze_mcmd(args):
                 lines = f.readlines()
             
             header_line = lines[0].strip()
-            mu, solute_index = parse_header(header_line, args.solute)
-            # Считываем таблицу данных и последнюю колонку
-            concentrations = read_table_from_file(filepath, solute_index)
-            # Вычисляем среднюю концентрацию по указанным процентам строк
-            X = calculate_average_concentration(concentrations, percent_of_last_rows=args.percent)
+            mus, solutes = parse_header(header_line)
+            mus = mus[1:]
+            solutes = solutes[1:]
+            # Считываем таблицу данных и колонки с концентрациями примесей
+            concentrations = read_table_from_file(filepath, len(solutes))
+            # Вычисляем среднии концентрации по указанным процентам строк
+            Xs = calculate_average_concentration(concentrations, percent_of_last_rows=args.percent)
             results.append({
-                'mu': mu,
-                'X': X,
+                'mu': mus,
+                'Xtot': Xs,
                 'filename_out': filename,
+                'solutes': solutes,
                 'key': suffix
             })
             
@@ -182,7 +175,7 @@ def analyze_segregation(args):
         filename = Path(filepath).name
         suffix = Path(filepath).stem.removeprefix('restart_')
 
-        conc_gb, conc_c, f_gb = process_segregation(filepath, verbose=False)
+        conc_gb, conc_c, f_gb, solutes = process_segregation(filepath, verbose=False)
         results.append({
                         'X_GB': conc_gb[-1],
                         'X_C': conc_c[-1],
@@ -216,10 +209,22 @@ def save_results(results, results_dir):
 
         writer = csv.writer(f, delimiter=' ')
         # Заголовок
-        writer.writerow(['mu', 'X_tot', 'X_gb', 'X_c', "fgb"])
+        Xs_header = []
+        solutes = results[-1]['solutes']
+        n_solutes = len(solutes)
+        for i in range(n_solutes):
+            Xs_header += [f'mu_{solutes[i]}', f'X_tot_{solutes[i]}', f'X_gb_{solutes[i]}', f'X_c_{solutes[i]}']
+        writer.writerow([*Xs_header, "fgb"])
         
         for result in results:
-            line = [result['mu'], result['X'], result['X_GB'], result['X_C'], result['f_gb']]
+            Xs_result = []
+            mu = result['mu']
+            Xtot = result['Xtot']
+            Xgb = result['X_GB']
+            Xc = result['X_C']
+            for i in range(n_solutes):
+                Xs_result += [mu[i], Xtot[i], Xgb[i], Xc[i]]
+            line = [*Xs_result, result['f_gb']]
             print(f"{result['key']} {result['filename_out']}  {result['filename_xyz']} "+ " ".join(map(str, line)))
             writer.writerow(line)
     
@@ -239,13 +244,6 @@ def main():
         type=str,
         default="results",
         help='Путь к директории с результатами (mcmd_*.out, restart_*.xyz)'
-    )
-    
-    parser.add_argument(
-        '-s',
-        '--solute', 
-        type=str, 
-        help='Название примеси для поиска в заголовке файла.'
     )
     
     parser.add_argument(
@@ -281,20 +279,27 @@ def main():
 
     results = df.to_dict(orient='records')
 
-    # Сортировка результатов по убыванию mu (от больших к меньшим)
-    results.sort(key=lambda x: x['mu'], reverse=True)
+    # Сортировка результатов по убыванию X_all_tot (от меньших к большим)
+    results.sort(key=lambda x: x['Xtot'].sum())
 
     # Сохраняем результаты
     output_file = save_results(results, results_dir)
     
     print(f"\nРезультаты сохранены в: {output_file}")
-    
+
+    solutes = results[-1]['solutes']
+    n_solutes = len(solutes)
     df = np.loadtxt(output_file, skiprows=2)
     mu = df[:, 0]
-    Xtot = df[:, 1]
-    Xgb  = df[:, 2]
-    Xc   = df[:, 3]
-    fgb  = df[:, 4]
+    Xtot = np.zeros((len(df), n_solutes))
+    Xgb = np.zeros((len(df), n_solutes))
+    Xc = np.zeros((len(df), n_solutes))
+    for i in range(n_solutes):
+        Xtot[:, i] = df[:, i*3+1]
+        Xgb[:, i]  = df[:, i*3+2]
+        Xc[:, i]   = df[:, i*3+3]
+    fgb  = df[:, n_solutes*3+1]
+    X_all_tot = Xtot.sum(axis=1)
 
     plt.figure(figsize=(15, 5))
     plt.subplot(131)
@@ -303,8 +308,9 @@ def main():
     plt.ylabel('Xtot, at. %')
 
     plt.subplot(132)
-    plt.plot(Xtot*100, Xgb*100, label='GB')
-    plt.plot(Xtot*100, Xc*100, label='C')
+    for i in range(n_solutes):
+        plt.plot(X_all_tot*100, Xgb[:, i]*100, label=f'GB {solutes[i]}')
+        plt.plot(X_all_tot*100, Xc[:, i]*100, label=f'C {solutes[i]}')
     plt.xlabel('Xtot, at. %')
     plt.ylabel('Concentration, at. %')
     plt.legend()
@@ -314,7 +320,7 @@ def main():
     plt.xlabel('Xtot, at. %')
     plt.ylabel('fgb')
 
-    plt.suptitle(f'{args.solute}\n'+pv.header())
+    plt.suptitle(f'{" ".join(solutes)}\n'+pv.header())
 
     plt.gcf().tight_layout()
     plot_filename = f"{results_dir}/auto_plot.png"
