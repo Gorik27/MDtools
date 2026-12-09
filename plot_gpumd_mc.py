@@ -10,6 +10,7 @@ parser.add_argument("-o", "--offset", type=float, default=None, help='offset plo
 parser.add_argument("-m", "--mcout", type=str, default="mcmd.out", help='filename of thermo output')
 parser.add_argument("-s", "--suffix", type=str, default="", help='common suffix in filenames of thermo and mcmd output (thermo<suffix>.out). ignore -f -m if given')
 parser.add_argument("-f", action='store_true', default=False, help='plot dc/acc')
+parser.add_argument("--cycles", action="store_true")
 args = parser.parse_args()
 pv.track()
 
@@ -21,44 +22,67 @@ else:
 
 
 with open(mcname) as f:
-    line1 = f.readline() # input
-    line2 = f.readline() # header
+    l1 = f.readline().lstrip('# ')
+    assert "mc" in l1
+    # l2 = f.readline().lstrip('# ')
+    # assert "num_MD_steps" in l2
+    # header = l2.split()
 
-    if not "mc" in line1:
-        print(f"[WARNING] cannot read input line  in {mcname}")
+    args_mc = l1.split()
+    parallel_ens = ['sgc_par', 'vcsgc_par']
+    if args_mc[1] in parallel_ens:
+        
+        md_steps_per_mc = int(args_mc[2])
+        swap_fraction = float(args_mc[3]) 
+
+        index = -1
+        base_index = 6
+        if args_mc[1] == 'sgc_par':
+            span = 2
+        elif args_mc[1] == 'vcsgc_par':
+            span = 3
+
+        n_elements = int(args_mc[base_index])
+        species = []
+        mus = []
+        for i in range(n_elements):
+            species.append(args_mc[base_index+1+i*span])
+            mus.append(args_mc[base_index+1+i*span+1])
     else:
-        arg = line1.replace("#", "").strip().split(" ")
-        assert arg[0] == "mc"
-        ensemble = arg[1]
-        md_steps_per_mc_step = int(arg[2])
-        if ensemble in ["sgc_fast", "vcsgc_fast", "sgc_par", "vcsgc_par"]:
-            swap_fraction = float(arg[3])
-        else:
-            swap_fraction = 1
+        print(f'WARNING: currently does not read number of steps from {args_mc[1]} ensemble; supporting ensembles: {parallel_ens}')
+        md_steps_per_mc = None
+        swap_fraction = None
 
+    
 
 df = np.loadtxt(mcname, comments='#')
-md_steps = df[:, 0]
-#mc_steps = md_steps/md_steps_per_mc_step
-mc_steps = np.arange(len(df))
-acc = df[:, 1]
-x0 = df[:, 2]
-x1 = df[:, 3]
+N = len(df)
+if not args.offset is None:
+    if args.offset < 0 or args.offset >= 1:
+        raise ValueError('offset must be >= 0 and < 1')
+    n = int(round(N*args.offset))
+else:
+    n = 0
+md_steps = df[n:, 0]
+acc = df[n:, 1]
+x = df[n:, 2:2+n_elements]
 
+if (not md_steps_per_mc is None) and (not swap_fraction is None) and (not args.cycles):
+    mc_macro_steps = md_steps/md_steps_per_mc * swap_fraction
+else:
+    mc_macro_steps = np.arange(len(df)-n)
 
-
-
+"""
+plotting
+"""
 plt.figure(dpi=300)
-plt.plot(mc_steps, x1*100, label='X')
+for i in range(1, n_elements):
+    plt.plot(mc_macro_steps, x[:, i]*100, label=f'X_{species[i]}')
 plt.legend()
-plt.xlabel(f'MC macro steps')
+if (not md_steps_per_mc is None) and (not swap_fraction is None) and (not args.cycles):
+    plt.xlabel('MC macro steps')
+else:
+    plt.xlabel('MC cycles')
 plt.ylabel('Concentration, %')
-if args.f:
-    f = np.zeros(len(df)-1)
-    mask = acc[1:]>0
-    f[mask] = np.diff(x1)[mask]/acc[1:][mask]
-    plt.twinx()
-    plt.plot(mc_steps[1:], f, '.', color='black')
-outname = f'plot_{mcname.replace(".out", "")}.png'
-plt.savefig(outname)
-print(f'save plot to {outname}')
+plt.savefig(f'plot_mcmd{args.suffix}.png')
+print(f'save plot to plot_mcmd{args.suffix}.png')
