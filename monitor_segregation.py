@@ -9,7 +9,10 @@ from ovito.io import import_file
 from ovito.modifiers import PolyhedralTemplateMatchingModifier
 import argparse
 import provenance as pv
-pv.track()
+
+
+plot_outname = 'segregation.png'
+pv.track(files_to_track=plot_outname)
 
 
 # --- НАСТРОЙКИ МОНИТОРИНГА И СХОДИМОСТИ ---
@@ -44,7 +47,7 @@ def check_convergence(values, window, tol, min_len):
     mean = np.mean(recent)
     return std_val < tol, std_val, mean
 
-def save_plot(conc_gb, conc_c, f_gb, filename='segregation.png', **kwargs):
+def save_plot(conc_gb, conc_c, f_gb, **kwargs):
     """Сохраняет текущий график."""
 
     conv_kind = None 
@@ -86,7 +89,7 @@ def save_plot(conc_gb, conc_c, f_gb, filename='segregation.png', **kwargs):
     plt.ylabel('GB fraction')
     
     plt.gcf().tight_layout()
-    plt.savefig(filename)
+    plt.savefig(plot_outname)
     plt.close() # Важно закрывать фигуру в цикле, чтобы не утекала память
 
 

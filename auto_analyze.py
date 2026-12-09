@@ -16,6 +16,10 @@ import matplotlib.pyplot as plt
 import provenance as pv
 
 
+plot_outname = 'auto_plot.png'
+summary_outname = 'results_summary.txt'
+
+
 def parse_header(header_line, solute):
     """
     Извлекает число mu из строки заголовка, идущее после символа примеси и номер примеси.
@@ -204,10 +208,7 @@ def save_results(results, results_dir):
     if not results:
         raise ValueError("Нет данных для сохранения.")
     
-    output_file = os.path.join(results_dir, 'mcmd_results_summary.csv')
-    
-    base_name = 'results_summary'
-    output_file = f"{results_dir}/{base_name}.txt"
+    output_file = f"{results_dir}/{summary_outname}"
     
     # Записываем в CSV без filename колонки (только mu, X)
     with open(output_file, 'w', newline='') as f:
@@ -255,7 +256,6 @@ def main():
     )
     
     args = parser.parse_args()
-    pv.track()
     
     # Определяем директорию по умолчанию
     results_dir = args.results_dir
@@ -266,7 +266,9 @@ def main():
     
     if not os.path.isdir(results_dir):
         raise NotADirectoryError(f"Путь указывает на файл, а не на директорию: {results_dir}")
-    
+
+    pv.track(outdir=results_dir, files_to_track=[plot_outname, summary_outname])
+
     # Анализируем файлы
     results1 = analyze_mcmd(args)
     results2 = analyze_segregation(args)

@@ -28,7 +28,9 @@ parser.add_argument("-p", "--potential", type=str, default='UNEP_v1.txt', help='
 parser.add_argument("-c", "--continous", default=False, action="store_true", help='_')
 parser.add_argument("-v", "--velocity", action="store_true", help="generate new velocities at start with kinetic energy = 2*T_md")
 args = parser.parse_args()
-pv.track()
+
+results_dir_name = "results"
+pv.track(outdir=results_dir_name, files_to_track=["mcmd.out", "thermo.out", "run.in", "output.txt", "dump.xyz", "restart.xyz"])
 
 if args.kappa != 0:
     ensemble = "vcsgc_fast"
@@ -63,7 +65,7 @@ if not (pot_path/potential).exists():
 
 work_dir = pathlib.Path("running")
 work_dir.mkdir(exist_ok=True)
-results_dir = pathlib.Path("results")
+results_dir = pathlib.Path(results_dir_name)
 results_dir.mkdir(exist_ok=True)
 
 input_file = work_dir/pathlib.Path("run.in")

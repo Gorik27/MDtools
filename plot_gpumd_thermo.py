@@ -11,7 +11,9 @@ parser.add_argument("-o", "--offset", type=float, default=None, help='offset plo
 parser.add_argument("-l", "--lenght", action='store_true', help='plot box lenght')
 parser.add_argument("-f", "--fname", type=str, default="thermo.out", help='filename of thermo output')
 args = parser.parse_args()
-pv.track()
+
+plot_outname = 'plot_thermo.png'
+pv.track(files_to_track=plot_outname)
 
 
 dt_output = None
@@ -91,5 +93,6 @@ if args.lenght:
     #plt.twinx()
     #plt.plot(time, a/c, label='a/c', color='black', linestyle='--')
     plt.tight_layout()
-plt.savefig('plot_thermo.png')
-print(f'save plot to plot_thermo.png')
+    
+plt.savefig(plot_outname)
+print(f'save plot to {plot_outname}')

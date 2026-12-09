@@ -1,5 +1,6 @@
 import subprocess, sys, os, json, datetime, pathlib
 import atexit, time
+import fnmatch
 
 def _prune_old(outdir, current, touched):
     """Убрать из старых записей файлы, перезаписанные текущим запуском.
@@ -55,19 +56,49 @@ def _write_record(outdir, name, status, created=(), modified=()):
     i.update(status=status, created=list(created), modified=list(modified))
     (pdir / f"{name}.json").write_text(json.dumps(i, indent=2, default=str))
 
-def track(outdir="."):
+def _make_filter(track, ignore):
+    """Вернуть keep(rel) -> bool. Маски: 'out.dat', '*.dat', 'traj/*', 'traj/' (вся папка).
+    Маска без '/' сравнивается и с именем файла, и с полным относительным путём."""
+    def as_list(x):
+        if x is None:
+            return []
+        return [str(x)] if isinstance(x, (str, os.PathLike)) else [str(p) for p in x]
+
+    track, ignore = as_list(track), as_list(ignore)
+
+    def match(rel, pats):
+        rel = pathlib.PurePath(rel).as_posix()
+        base = rel.rsplit("/", 1)[-1]
+        for p in pats:
+            if p.endswith("/"):
+                if rel.startswith(p):
+                    return True
+            elif fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(base, p):
+                return True
+        return False
+
+    def keep(rel):
+        if track and not match(rel, track):
+            return False
+        return not (ignore and match(rel, ignore))
+
+    return keep
+
+
+def track(outdir=".", files_to_track=None, files_to_ignore=None):
     """Вызвать в начале скрипта. Запись пишется сразу и дополняется при завершении."""
-    # TODO добавить опциональный аргумент - список файлов для отслеживания. если нет - то все
     outdir = pathlib.Path(outdir)
+    keep = _make_filter(files_to_track, files_to_ignore)
     stem = pathlib.Path(sys.argv[0]).stem
     name = f"{stem}_{datetime.datetime.now():%Y%m%d_%H%M%S}"
     before = _snapshot(outdir)
-    _write_record(outdir, name, "running")        # останется, даже если задачу убьют
+    _write_record(outdir, name, "running")
 
     def _finish():
         after = _snapshot(outdir)
-        created = sorted(k for k in after if k not in before)
-        modified = sorted(k for k in after if k in before and after[k] != before[k])
+        created = sorted(k for k in after if k not in before and keep(k))
+        modified = sorted(k for k in after
+                          if k in before and after[k] != before[k] and keep(k))
         _write_record(outdir, name, "finished", created, modified)
         _prune_old(outdir, name, created + modified)
 

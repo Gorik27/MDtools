@@ -91,7 +91,9 @@ if __name__ == "__main__":
     parser.add_argument("-s", "--suffix", default='', help='add <suffix> to file names of input and output')
     parser.add_argument("-r", "--restart", action='store_true', help='use restart<suffix>.xyz instead of dump<suffix>.xyz')
     args = parser.parse_args()
-    pv.track()
+
+    plot_outname = f'segregation{args.suffix}.png'
+    pv.track(files_to_track=plot_outname)
 
     if args.restart:
         fname = f"restart{args.suffix}.xyz"
@@ -116,9 +118,8 @@ if __name__ == "__main__":
         plt.xlabel('Frame')
         plt.ylabel('GB fraction')
         plt.gcf().tight_layout()
-        plot_filename = f'segregation{args.suffix}.png'
-        plt.savefig(plot_filename)
-        print(f'save plot to {plot_filename}')
+        plt.savefig(plot_outname)
+        print(f'save plot to {plot_outname}')
     else:
         print(f"X_gb: {conc_gb[0]*100:.2f}%\nX_c: {conc_c[0]*100:.2f}%\nf_gb: {f_gb[0]:.3f}")
 

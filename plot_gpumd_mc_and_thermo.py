@@ -13,7 +13,7 @@ parser.add_argument("-m", "--mcout", type=str, default="mcmd.out", help='filenam
 parser.add_argument("-s", "--suffix", type=str, default="", help='common suffix in filenames of thermo and mcmd output (thermo<suffix>.out). ignore -f -m if given')
 parser.add_argument("--cycles", action="store_true")
 args = parser.parse_args()
-pv.track()
+
 
 
 if args.suffix:
@@ -23,6 +23,10 @@ if args.suffix:
 else:
     fname = args.fname
     mcname = args.mcout
+
+plot_outname = f'plot_mcmd{args.suffix}.png'
+
+pv.track(files_to_track=plot_outname)
 
 """
 read thermo output
@@ -151,5 +155,5 @@ else:
     plt.xlabel('MC cycles')
 plt.ylabel('Concentration, %')
 plt.tight_layout()
-plt.savefig(f'plot_mcmd{args.suffix}.png')
-print(f'save plot to plot_mcmd{args.suffix}.png')
+plt.savefig(plot_outname)
+print(f'save plot to {plot_outname}')
