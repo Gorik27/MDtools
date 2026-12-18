@@ -24,6 +24,7 @@ parser.add_argument('-f', '--file', default='mcmd.out');
 parser.add_argument('--md-per-macro', type=float, default=10.0)
 parser.add_argument('--tmax', type=float, default=np.inf)      # использовать для подгонки данные до этого t (макрошаги)
 parser.add_argument('--tmin', type=float, default=0)      # использовать для подгонки данные от этого t (макрошаги)
+parser.add_argument('--acc', '--accuracy', dest='accuracy', type=float, default=0.1)
 parser.add_argument('--alpha', type=float, default=None)       # зафиксировать alpha
 parser.add_argument('--horizon', type=float, default=None)     # t, для которого дать прогноз x(t)
 parser.add_argument('--col', type=int, default=3)              # колонка с концентрацией
@@ -124,6 +125,17 @@ alpha = args.alpha if args.alpha is not None else min(abs(res.x[-1]), 3.0)
 tau = np.exp(tau_log)
 rmse = np.sqrt(np.mean(res.fun ** 2))
 print(f'MODEL1: x0={x0:.3f}%  x_inf={xinf:.3f}%  alpha={alpha:.3f}  tau_eff={tau:.4g} макрошагов  rmse={rmse:.4f}')
+
+def t_eqv1(alpha, tau, xinf, x0, accuracy=1):
+    return tau*((xinf-x0)/accuracy)**(1/alpha)
+
+def t_eqv2(alpha, tau, xinf, x0, accuracy=1):
+    return tau*(((xinf-x0)/accuracy)**(1/alpha)-1)
+
+accuracy = args.accuracy
+te1 = t_eqv1(alpha, tau, xinf, x0, accuracy=accuracy)
+print(f"MODEL1: total time / time to equilibrium (with accuracy {accuracy} at. %): {100*t_all[-1]/te1}%")
+
 if alpha >= 2.5: 
     print('ВНИМАНИЕ: alpha упёрлась в границу -> по этому окну форма не отличается от обычной экспоненты, x_inf не определена')
 
@@ -134,6 +146,9 @@ tau2 = np.exp(tau_log2)
 alpha2 = args.alpha if args.alpha is not None else min(abs(res2.x[-1]), 3.0)
 rmse2 = np.sqrt(np.mean(res2.fun ** 2))
 print(f'MODEL2: x0={x0_2:.3f}%  x_inf={xinf2:.3f}%  alpha={alpha2:.3f} tau_eff={tau2:.4g} макрошагов  rmse={rmse2:.4f}')
+
+te2 = t_eqv2(alpha2, tau2, xinf2, x0_2, accuracy=accuracy)
+print(f"MODEL2: total time / time to equilibrium (with accuracy {accuracy} at. %): {100*t_all[-1]/te2}%")
 
 # 3. профиль по x_inf: насколько сильно можно сдвигать x_inf, не испортив подгонку (эвристика, порог 1.5*rmse)
 grid = xinf + np.linspace(-0.4, 2.5, 30) * max(xinf - X[-1], 0.2)
