@@ -23,16 +23,21 @@ parser = argparse.ArgumentParser()
 parser.add_argument('-f', '--file', default='mcmd.out'); 
 parser.add_argument('--md-per-macro', type=float, default=10.0)
 parser.add_argument('--tmax', type=float, default=np.inf)      # использовать для подгонки данные до этого t (макрошаги)
+parser.add_argument('--tmin', type=float, default=0)      # использовать для подгонки данные от этого t (макрошаги)
 parser.add_argument('--alpha', type=float, default=None)       # зафиксировать alpha
 parser.add_argument('--horizon', type=float, default=None)     # t, для которого дать прогноз x(t)
 parser.add_argument('--col', type=int, default=3)              # колонка с концентрацией
 parser.add_argument('--out', default='mcmd_fit.png')     # имя файла с рисунком
 args = parser.parse_args()
-pv.track()
 
+outname = Path(args.out)
+file = Path(args.file)
+if outname.parent == Path('') and file.parent != Path(''):
+    outname = Path(file.parent) / outname
 
-np.seterr(over='ignore', invalid='ignore', divide='ignore')
+pv.track(files_to_track=outname)
 
+#np.seterr(over='ignore', invalid='ignore', divide='ignore')
 
 # 1. сквозная ось времени: счётчик шагов в файле обнуляется на стыках, поэтому считаем строки
 d = np.loadtxt(args.file, comments='#')
@@ -43,9 +48,13 @@ breaks = np.where(np.diff(step) <= 0)[0] + 1
 t_all = (np.arange(len(x_all)) * stride + step[0]) / args.md_per_macro
 
 print(f'строк {len(x_all)}, шаг вывода {stride:g} MD = {stride/args.md_per_macro:g} макрошагов, стыки на строках {breaks.tolist()}')
-m = t_all <= args.tmax
-t, x = t_all[m], x_all[m]       # данные для подгонки
+mask = (t_all >= args.tmin) * (t_all <= args.tmax)
+t, x = t_all[mask], x_all[mask]       # данные для подгонки
 x0 = x[0]                       # x в начале запуска
+
+mask2 = (t_all <= args.tmax)
+t2, x2 = t_all[mask2], x_all[mask2]       # данные для подгонки
+x0_2 = x2[0]     
 
 # 2. лог-бины: равный вес каждой декады времени
 def logbin(t, x, per_dec=25):
@@ -58,14 +67,15 @@ def logbin(t, x, per_dec=25):
     T, X = zip(*[(t[i:j].mean(), x[i:j].mean()) for i, j in zip(idx[:-1], idx[1:]) if j > i])
     return np.array(T), np.array(X)
 T, X = logbin(t, x)
+T2, X2 = logbin(t2, x2)
 
-def model1(xinf, tau_log, alpha, t): 
+def model1(xinf, tau_log, alpha, t, x0): 
+    return xinf - (xinf - x0) * (t / np.exp(tau_log)) ** (-alpha)
+
+def model2(xinf, tau_log, alpha, t, x0): 
     return xinf - (xinf - x0) * (1 + t / np.exp(tau_log)) ** (-alpha)
 
-def model2(xinf, tau, t): 
-    return xinf * (1 - np.exp(-t / tau))
-
-def fit1(xinf_fixed=None): 
+def fit1(xinf_fixed=None, model=model1, X=X, T=T, x0=x0): 
     """
     Перебирает несколько initial guess и ищет оптимальные параметры с помощью least_squares
     """
@@ -76,7 +86,7 @@ def fit1(xinf_fixed=None):
                 def f(p):
                     x_inf = xinf_fixed if xinf_fixed is not None else p[0]
                     alpha_ = min(abs(p[-1]), 3.0) if args.alpha is None else args.alpha
-                    return model1(x_inf, p[1 if xinf_fixed is None else 0], alpha_, T) - X
+                    return model(x_inf, p[1 if xinf_fixed is None else 0], alpha_, T, x0) - X
                 p0 = [xinf, tau_log, alpha] if xinf_fixed is None else [tau_log, alpha]
                 if args.alpha is not None: 
                     p0 = p0[:-1]
@@ -88,7 +98,7 @@ def fit1(xinf_fixed=None):
                     best = r
     return best
 
-def fit2(xinf_fixed=None): 
+def fit2(xinf_fixed=None, model=model2, X=X2, T=T2): 
     """
     Перебирает несколько initial guess и ищет оптимальные параметры с помощью least_squares
     """
@@ -97,7 +107,7 @@ def fit2(xinf_fixed=None):
         for tau in [10, 1e3, 1e5]:
                 def f(p):
                     x_inf = xinf_fixed if xinf_fixed is not None else p[0]
-                    return model2(x_inf, p[1 if xinf_fixed is None else 0], T) - X
+                    return model(x_inf, p[1 if xinf_fixed is None else 0], T, x0) - X
                 p0 = [xinf, tau] if xinf_fixed is None else [tau]
                 try: 
                     r = least_squares(f, p0, method='lm', max_nfev=3000)
@@ -113,15 +123,17 @@ tau_log = res.x[1]
 alpha = args.alpha if args.alpha is not None else min(abs(res.x[-1]), 3.0)
 tau = np.exp(tau_log)
 rmse = np.sqrt(np.mean(res.fun ** 2))
-print(f'x0={x0:.3f}%  x_inf={xinf:.3f}%  alpha={alpha:.3f}  tau_eff={tau:.4g} макрошагов  rmse={rmse:.4f}')
+print(f'MODEL1: x0={x0:.3f}%  x_inf={xinf:.3f}%  alpha={alpha:.3f}  tau_eff={tau:.4g} макрошагов  rmse={rmse:.4f}')
 if alpha >= 2.5: 
     print('ВНИМАНИЕ: alpha упёрлась в границу -> по этому окну форма не отличается от обычной экспоненты, x_inf не определена')
 
-res2 = fit2()
+res2 = fit1(model=model2, X=X2, T=T2, x0=x0_2)
 xinf2 = res2.x[0]
-tau2 = res2.x[1]
+tau_log2 = res2.x[1]
+tau2 = np.exp(tau_log2)
+alpha2 = args.alpha if args.alpha is not None else min(abs(res2.x[-1]), 3.0)
 rmse2 = np.sqrt(np.mean(res2.fun ** 2))
-print(f'2: x0={x0:.3f}%  x_inf={xinf2:.3f}%  tau_eff={tau2:.4g} макрошагов  rmse={rmse2:.4f}')
+print(f'MODEL2: x0={x0_2:.3f}%  x_inf={xinf2:.3f}%  alpha={alpha2:.3f} tau_eff={tau2:.4g} макрошагов  rmse={rmse2:.4f}')
 
 # 3. профиль по x_inf: насколько сильно можно сдвигать x_inf, не испортив подгонку (эвристика, порог 1.5*rmse)
 grid = xinf + np.linspace(-0.4, 2.5, 30) * max(xinf - X[-1], 0.2)
@@ -140,7 +152,7 @@ if args.horizon:
     print(f'прогноз x({args.horizon:g}) = {model1(xinf, tau_log, alpha, np.array([args.horizon]))[0]:.3f}%')
 
 # 4. рисунок
-B, SURF, INK, INK2, MUT, GRID, OR, AQ = '#2a78d6', '#fcfcfb', '#0b0b0b', '#52514e', '#8a8984', '#e6e5e1', '#eb6834', '#1baf7a'
+B, SURF, INK, INK2, MUT, GRID, OR, AQ, RED = '#2a78d6', '#fcfcfb', '#0b0b0b', '#52514e', '#8a8984', '#e6e5e1', '#eb6834', '#1baf7a', "#ff0303"
 plt.rcParams.update({'font.size': 10, 'axes.edgecolor': MUT, 'axes.labelcolor': INK2, 'xtick.color': INK2, 'ytick.color': INK2,
                      'axes.facecolor': SURF, 'figure.facecolor': SURF, 'text.color': INK, 'axes.spines.top': False, 'axes.spines.right': False})
 plt.figure(figsize=(15, 4.6), constrained_layout=True)
@@ -150,11 +162,14 @@ tit = dict(loc='left', color=INK, fontsize=11)
 # A: x(t) в лог-оси, подгонка по t <= tmax и экстраполяция
 plt.subplot(131)
 plt.plot(t_all, x_all, color=B, lw=1.0, label='данные')
-plt.plot(tg, model1(xinf, tau_log, alpha, tg), color=OR, lw=1.6, ls='--', label=r'$(1+t/\tau)^{-\alpha} → X_{\infty}$='+f'{xinf:.1f}%')
-plt.plot(tg, model2(xinf2, tau2, tg), color='red', lw=1.6, ls='--', label=r'$X_{\infty}(1-\exp(-t/\tau)) → X_{\infty}$='+f'{xinf2:.1f}%')
+plt.plot(tg, model1(xinf, tau_log, alpha, tg, x0), color=OR, lw=1.6, ls='--', label=r'$(1+t/\tau)^{-\alpha} → X_{\infty}$='+f'{xinf:.1f}%')
+plt.plot(tg, model2(xinf2, tau_log2, alpha2, tg, x0_2), color=RED, lw=1.6, ls='--', label=r'$(t/\tau)^{-\alpha} → X_{\infty}$='+f'{xinf:.1f}%')
 if np.isfinite(args.tmax):
     plt.axvline(args.tmax, color=MUT, lw=0.8, ls=':')
     plt.text(args.tmax * 1.2, x_all.min() + 0.15, 'граница подгонки', color=INK2, fontsize=8.5)
+if args.tmin>0:
+    plt.axvline(args.tmin, color=MUT, lw=0.8, ls=':')
+    plt.text(args.tmin * 1.2, x_all.min() + 0.15, 'граница подгонки', color=INK2, fontsize=8.5)
 plt.xscale('log') 
 plt.xlabel('макрошаги MC (лог. ось)')
 plt.ylabel('концентрация Pb, %')
@@ -174,12 +189,20 @@ for lo_, hi_ in zip(e[:-1], e[1:]):
         tm.append(np.log10(t_all[mk]).mean())
 tm = np.array(tm)
 cb = np.array(cb)
-plt.plot(10 ** ((tm[1:] + tm[:-1]) / 2), np.diff(cb) / np.diff(tm), 'o', color=B, ms=4.5, label='данные: dc/dlg t')
-plt.plot(tg, (xinf - x0) * alpha * np.log(10) * (tg / tau) * (1 + tg / tau) ** (-alpha - 1), color=OR, lw=1.6, label=f'модель α={alpha:.2f}, τ={tau:.0f}')
+plt.plot(10 ** ((tm[1:] + tm[:-1]) / 2), np.diff(cb) / np.diff(tm), 'o', color=B, ms=4.5, label='данные: dX/dlg t')
+plt.plot(tg, (xinf - x0) * alpha * np.log(10) * (tg / tau) ** (-alpha), color=OR, lw=1.6, label=f'модель 1 α={alpha:.2f}, τ={tau:.0f}')
+plt.plot(tg, (xinf2 - x0_2) * alpha2 * np.log(10) * (tg / tau2) * (1 + tg / tau2) ** (-alpha2 - 1), color=RED, lw=1.6, label=f'модель 2 α={alpha2:.2f}, τ={tau2:.0f}')
+if np.isfinite(args.tmax):
+    plt.axvline(args.tmax, color=MUT, lw=0.8, ls=':')
+    plt.text(args.tmax * 1.2, x_all.min() + 0.15, 'граница подгонки', color=INK2, fontsize=8.5)
+if args.tmin>0:
+    plt.axvline(args.tmin, color=MUT, lw=0.8, ls=':')
+    plt.text(args.tmin * 1.2, x_all.min() + 0.15, 'граница подгонки', color=INK2, fontsize=8.5)
+
 plt.xscale('log')
 plt.xlabel('макрошаги MC')
 plt.ylabel('прирост x за декаду времени, % / декада')
-plt.title('Плотность спектра времён релаксации', **tit)
+plt.title('Плотность спектра времён релаксации', **tit) 
 plt.ylim(0, None)
 plt.legend(frameon=False, fontsize=8.5)
 plt.grid(color=GRID, lw=0.6)
@@ -203,11 +226,6 @@ plt.xlabel('макрошаги MC')
 plt.ylabel('c∞ − x(t), %')
 plt.title('Степенной закон: прямая в log–log', **tit)
 plt.grid(color=GRID, lw=0.6, which='both', alpha=0.7)
-
-outname = Path(args.out)
-file = Path(args.file)
-if outname.parent == Path('') and file.parent != Path(''):
-    outname = Path(file.parent) / outname
 
 plt.savefig(outname, dpi=170)
 plt.close()
