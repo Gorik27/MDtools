@@ -1,0 +1,50 @@
+{
+  "name": "open-parent-script",
+  "displayName": "Open Parent Script",
+  "version": "0.3.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "extensionKind": ["workspace"],
+  "activationEvents": [
+    "onCommand:openParentScript.open",
+    "onCommand:openParentScript.openSnapshot"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "openParentScript.open",
+        "title": "Provenance: Open parent script"
+      },
+      {
+        "command": "openParentScript.openSnapshot",
+        "title": "Provenance: Open snapshot"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "openParentScript.open",
+          "group": "navigation@100",
+          "when": "!explorerResourceIsFolder"
+        },
+        {
+          "command": "openParentScript.openSnapshot",
+          "group": "navigation@101",
+          "when": "!explorerResourceIsFolder"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "openParentScript.open",
+          "group": "navigation@100"
+        },
+        {
+          "command": "openParentScript.openSnapshot",
+          "group": "navigation@101"
+        }
+      ]
+    }
+  }
+}
