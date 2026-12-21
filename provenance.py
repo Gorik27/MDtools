@@ -115,7 +115,7 @@ def get_info(script=None):
         info = {
             "commit": _git(["rev-parse", "HEAD"], cwd),
             "describe": _git(["describe", "--always", "--dirty", "--abbrev=12"], cwd),
-            "dirty": bool(_git(["status", "--porcelain"], cwd)),
+            "dirty": bool(_git(["status", "--porcelain", "--untracked-files=no"], cwd)),
             "branch": _git(["rev-parse", "--abbrev-ref", "HEAD"], cwd),
             "diff": _git(["diff", "HEAD"], cwd),
         }
