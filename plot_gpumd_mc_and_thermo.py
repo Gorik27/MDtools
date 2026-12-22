@@ -199,8 +199,12 @@ else:
     plt.xlabel('MC cycles')
 plt.ylabel('Concentration, %')
 plt.tight_layout()
-plt.savefig(plot_comp_outname)
-print(f'save compare plot to {plot_comp_outname}')
+if args.compare_dir is not None:
+    plt.savefig(plot_comp_outname)
+    print(f'save compare plot to {plot_comp_outname}')
+else:
+    plt.savefig(plot_outname)
+    print(f'save compare plot to {plot_outname}')
 
 if args.compare_dir is not None:
     plt.figure(figsize=(10, 5), dpi=300)
