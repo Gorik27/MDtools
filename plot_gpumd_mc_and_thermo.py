@@ -104,12 +104,13 @@ def read_mcmd(fname, offset=None, cycles=False, t_scale=1.0):
     else:
         mc_macro_steps = np.arange(len(df)-n)*t_scale
 
-    return mc_macro_steps, x, n_elements, species
+    return mc_macro_steps, x, n_elements, species, acc
 
 
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 parser.add_argument("-o", "--offset", type=float, default=None, help='offset plotted data (from 0 to 1)')
 parser.add_argument("-T", "--temp", dest="plot_T", action="store_true", help="plot temperature")
+parser.add_argument("-A", "--acc", dest="plot_A", action="store_true", help="plot acceptance")
 parser.add_argument("-f", "--fname", type=str, default="thermo.out", help='filename of thermo output')
 parser.add_argument("-m", "--mcout", type=str, default="mcmd.out", help='filename of thermo output')
 parser.add_argument("-s", "--suffix", type=str, default="", help='common suffix in filenames of thermo and mcmd output (thermo<suffix>.out). ignore -f -m if given')
@@ -117,8 +118,8 @@ parser.add_argument("--cycles", action="store_true")
 parser.add_argument("-c", "--compare-dir", type=str, default=None, help='path to project directory for comparison')
 parser.add_argument("-ct", "--compare-thermo", type=str, default="thermo.out", help='filename of thermo output in compare directory')
 parser.add_argument("-cm", "--compare-mcout", type=str, default="mcmd.out", help='filename of mcmd output in compare directory')
-parser.add_argument("--compare-clip", action="store_true", help='plot only comparison points with time <= max time of current data')
-parser.add_argument("--compare-t-scale", type=float, default=1.0, help='scale comparison steps: t_new = t_scale * t_compare')
+parser.add_argument("--clip", dest="compare_clip", action="store_true", help='plot only comparison points with time <= max time of current data')
+parser.add_argument("--t-scale", dest='compare_t_scale', type=float, default=1.0, help='scale comparison steps: t_new = t_scale * t_compare')
 args = parser.parse_args()
 
 
@@ -144,13 +145,13 @@ time, T, pe, time_unit = read_thermo(fname, args.offset)
 """
 read mdmc output
 """
-mc_macro_steps, x, n_elements, species = read_mcmd(mcname, args.offset, args.cycles)
+mc_macro_steps, x, n_elements, species, acc = read_mcmd(mcname, args.offset, args.cycles)
 
 """
 read comparison data
 """
 comp_time = comp_T = comp_pe = None
-comp_mc_macro_steps = comp_x = None
+comp_mc_macro_steps = comp_x = comp_acc = None
 
 if args.compare_dir is not None:
     compare_dir = pathlib.Path(args.compare_dir)
@@ -158,14 +159,14 @@ if args.compare_dir is not None:
     comp_mcname = compare_dir / args.compare_mcout
 
     comp_time, comp_T, comp_pe, _ = read_thermo(comp_fname, args.offset, args.compare_t_scale)
-    comp_mc_macro_steps, comp_x, comp_n_elements, comp_species = read_mcmd(
+    comp_mc_macro_steps, comp_x, comp_n_elements, comp_species, comp_acc = read_mcmd(
         comp_mcname, args.offset, args.cycles, args.compare_t_scale)
 
     if args.compare_clip:
         mask = comp_time <= np.max(time)
         comp_time, comp_T, comp_pe = comp_time[mask], comp_T[mask], comp_pe[mask]
         mask = comp_mc_macro_steps <= np.max(mc_macro_steps)
-        comp_mc_macro_steps, comp_x = comp_mc_macro_steps[mask], comp_x[mask]
+        comp_mc_macro_steps, comp_x, comp_acc = comp_mc_macro_steps[mask], comp_x[mask], comp_acc[mask]
 
 """
 plotting
@@ -192,12 +193,21 @@ if comp_x is not None:
     for i in range(1, comp_n_elements):
         plt.plot(comp_mc_macro_steps, comp_x[:, i]*100, '.', alpha=a, 
                  label=f'X_{comp_species[i]} (compare)', color=f'C{5-(i-1)}', linestyle='--')
-plt.legend()
+plt.legend(loc='lower left')
 if (not args.cycles):
     plt.xlabel('MC macro steps')
 else:
     plt.xlabel('MC cycles')
 plt.ylabel('Concentration, %')
+if args.plot_A:
+    plt.twinx()
+    plt.plot(mc_macro_steps, acc*100, label='acc', color='red')
+    if comp_acc is not None:
+        plt.plot(comp_mc_macro_steps, comp_acc*100, label='acc (compare)', color='brown', linestyle='--')
+    plt.ylabel('acceptance, %')
+    plt.legend(loc='lower right')
+    plt.yscale('log')
+
 plt.tight_layout()
 if args.compare_dir is not None:
     plt.savefig(plot_comp_outname)
@@ -226,6 +236,11 @@ if args.compare_dir is not None:
     else:
         plt.xlabel('MC cycles')
     plt.ylabel('Concentration, %')
+    if args.plot_A:
+        plt.twinx()
+        plt.plot(mc_macro_steps, acc*100, label='acc', color='red')
+        plt.ylabel('acceptance, %')
+        plt.yscale('log')
     plt.tight_layout()
     plt.savefig(plot_outname)
     print(f'save plot to {plot_outname}')
