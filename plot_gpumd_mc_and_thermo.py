@@ -203,7 +203,8 @@ if args.plot_A:
     plt.twinx()
     plt.plot(mc_macro_steps, acc*100, label='acc', color='red')
     if comp_acc is not None:
-        plt.plot(comp_mc_macro_steps, comp_acc*100, label='acc (compare)', color='brown', linestyle='--')
+        plt.plot(comp_mc_macro_steps, comp_acc*100, label='acc (compare)', 
+                 alpha=a, color='brown', linestyle='--')
     plt.ylabel('acceptance, %')
     plt.legend(loc='lower right')
     plt.yscale('log')

@@ -60,10 +60,18 @@ function extractScriptFromArgv(argv) {
   return null;
 }
 
+function toRealPath(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
 function resolveScriptPath(rawScript, projectRoot, targetFilePath) {
   const cleaned = rawScript.trim().replace(/^['"]|['"]$/g, '');
   if (path.isAbsolute(cleaned)) {
-    return cleaned;
+    return toRealPath(cleaned);
   }
 
   const candidates = [
@@ -78,7 +86,7 @@ function resolveScriptPath(rawScript, projectRoot, targetFilePath) {
 
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) {
-      return candidate;
+      return toRealPath(candidate);
     }
   }
 
